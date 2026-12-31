@@ -57,6 +57,12 @@ fn rejects_other_formats_without_downgrade() {
     bytes = find_fixture();
     bytes[4] = b'S';
     assert_eq!(Request::decode(&bytes), Err(WireError::UnsupportedType));
-    assert_eq!(Request::decode(&retrieve_fixture(b'U')), Err(WireError::UnsupportedRecord));
-    assert_eq!(Request::decode(&vec![0; MAX_DATAGRAM + 1]), Err(WireError::Oversized));
+    assert_eq!(
+        Request::decode(&retrieve_fixture(b'U')),
+        Err(WireError::UnsupportedRecord)
+    );
+    assert_eq!(
+        Request::decode(&vec![0; MAX_DATAGRAM + 1]),
+        Err(WireError::Oversized)
+    );
 }
