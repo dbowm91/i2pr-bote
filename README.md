@@ -1,0 +1,21 @@
+# I2PR-Bote
+
+An experimental Rust foundation for serverless I2P mail.
+
+The library currently encodes and decodes the legacy v4 Find Close Peers and
+Retrieve requests for encrypted email and index records. It does not yet send
+mail, run a DHT, establish I2P sessions, or provide encryption.
+
+```rust
+use i2pr_bote::wire::Request;
+
+let request = Request::FindClosePeers {
+    id: [1; 32],
+    key: [2; 32],
+};
+let bytes = request.encode();
+assert_eq!(Request::decode(&bytes), Ok(request));
+```
+
+Run local tests with `cargo test`. See [protocol scope](docs/protocol.md) for
+the supported wire subset and its limits.
