@@ -1,5 +1,8 @@
 use std::fmt;
 
+mod records;
+pub use records::{DataRecord, EncryptedEmail, Index, IndexEntry, Response, ResponseStatus};
+
 const MAGIC: [u8; 4] = [0x6d, 0x30, 0x52, 0xe9];
 const VERSION: u8 = 4;
 const HEADER_LEN: usize = 38;
@@ -44,6 +47,8 @@ pub enum WireError {
     UnsupportedVersion,
     UnsupportedType,
     UnsupportedRecord,
+    UnsupportedStatus,
+    UnexpectedPayload,
 }
 
 impl fmt::Display for WireError {
@@ -53,8 +58,10 @@ impl fmt::Display for WireError {
             Self::InvalidLength => "unexpected datagram length",
             Self::InvalidMagic => "invalid communication packet prefix",
             Self::UnsupportedVersion => "unsupported protocol version",
-            Self::UnsupportedType => "unsupported request type",
+            Self::UnsupportedType => "unsupported communication packet type",
             Self::UnsupportedRecord => "unsupported record type",
+            Self::UnsupportedStatus => "unsupported response status",
+            Self::UnexpectedPayload => "unexpected response payload",
         })
     }
 }

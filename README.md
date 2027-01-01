@@ -3,8 +3,9 @@
 An experimental Rust foundation for serverless I2P mail.
 
 The library currently encodes and decodes the legacy v4 Find Close Peers and
-Retrieve requests for encrypted email and index records. It does not yet send
-mail, run a DHT, establish I2P sessions, or provide encryption.
+Retrieve requests, responses, and encrypted-email and index records. Decoded
+records are untrusted; the library does not yet send mail, run a DHT,
+establish I2P sessions, authenticate responses, or provide encryption.
 
 ```rust
 use i2pr_bote::wire::Request;
