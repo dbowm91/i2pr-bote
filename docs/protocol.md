@@ -29,9 +29,31 @@ to standalone data records and whole response datagrams (including the
 41-byte outer header). Unsupported versions, record types, statuses,
 truncated and trailing bytes are rejected without downgrade. Signed time
 fields are retained as raw signed seconds, without assigning freshness or
-expiry. Request correlation, authenticated sender binding, content hash
-verification, cryptographic policy, and storage acceptance are separate
-requirements.
+expiry. Authenticated sender binding, content hash verification,
+cryptographic policy, and storage acceptance are separate requirements.
+
+## Local retrieve correlation
+
+The bounded `correlation::PendingRetrieves` table registers Retrieve
+requests with a distinct request ID, expected sender identity, record kind,
+claimed record key, and explicit lifetime (1–120,000 milliseconds). The
+caller provides a monotonic clock and must obtain the sender identity from
+an independently authenticated transport before invoking the table.
+
+A fully decoded response with matching sender and request ID can consume
+its registration once: success requires a matching record kind and claimed
+key; a non-success status with no payload remains a terminal wire status.
+A success without a record is not accepted as a correlated retrieval.
+Malformed and unrelated responses do not consume a live registration.
+Expiration uses an exclusive deadline, and explicit cancellation or expiry
+retires the ID. Clock regression is rejected.
+
+The table caps pending requests at 64 and recent retired IDs at 128; the
+caller must generate unique request IDs, including across restarts. Recent
+IDs prevent immediate reuse, not permanent replay protection. An expired or
+consumed response is not retried by this layer. Peer-list correlation is
+not supported. Correlation does not verify record hashes, authorize storage
+or deletion, decide freshness, or authenticate a sender itself.
 
 Independent implementation references:
 
