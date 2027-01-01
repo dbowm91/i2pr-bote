@@ -2,7 +2,9 @@
 
 use std::collections::{BTreeMap, VecDeque};
 
-use crate::wire::{DataRecord, DhtKey, RecordKind, Request, RequestId, Response, ResponseStatus, WireError};
+use crate::wire::{
+    DataRecord, DhtKey, RecordKind, Request, RequestId, Response, ResponseStatus, WireError,
+};
 
 pub const MAX_PENDING: usize = 64;
 pub const MAX_RECENT: usize = 128;

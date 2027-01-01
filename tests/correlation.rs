@@ -74,10 +74,22 @@ fn invalid_or_unrelated_responses_do_not_consume() {
         .register(retrieve(7, RecordKind::Index, 9), sender, 100, 50)
         .unwrap();
     let cases = [
-        ([3; 32], reply(7, 0, &index(9)), CorrelationError::WrongSender),
+        (
+            [3; 32],
+            reply(7, 0, &index(9)),
+            CorrelationError::WrongSender,
+        ),
         (sender, reply(8, 0, &index(9)), CorrelationError::UnknownId),
-        (sender, reply(7, 0, &email(9)), CorrelationError::WrongRecordKind),
-        (sender, reply(7, 0, &index(8)), CorrelationError::WrongRecordKey),
+        (
+            sender,
+            reply(7, 0, &email(9)),
+            CorrelationError::WrongRecordKind,
+        ),
+        (
+            sender,
+            reply(7, 0, &index(8)),
+            CorrelationError::WrongRecordKey,
+        ),
         (sender, reply(7, 0, &[]), CorrelationError::MissingRecord),
         (
             sender,
@@ -173,14 +185,18 @@ fn expiry_clock_regression_and_cancellation() {
         table.register(request, sender, 120, 20),
         Err(CorrelationError::DuplicateId)
     );
-    table.register(retrieve(8, RecordKind::Index, 9), sender, 120, 20).unwrap();
+    table
+        .register(retrieve(8, RecordKind::Index, 9), sender, 120, 20)
+        .unwrap();
     assert!(table.cancel([8; 32]));
     assert!(!table.cancel([8; 32]));
     assert_eq!(
         table.accept(sender, &reply(8, 0, &index(9)), 121),
         Err(CorrelationError::UnknownId)
     );
-    table.register(retrieve(9, RecordKind::Index, 9), sender, 121, 1).unwrap();
+    table
+        .register(retrieve(9, RecordKind::Index, 9), sender, 121, 1)
+        .unwrap();
     assert_eq!(table.expire(121).unwrap(), 0);
     assert_eq!(table.expire(122).unwrap(), 1);
     assert!(table.is_empty());
@@ -191,7 +207,9 @@ fn capacity_and_bounded_recent_ids() {
     let mut table = PendingRetrieves::default();
     let sender = [2; 32];
     for id in 0..MAX_PENDING {
-        table.register(retrieve(id as u8, RecordKind::Index, 9), sender, 0, 20).unwrap();
+        table
+            .register(retrieve(id as u8, RecordKind::Index, 9), sender, 0, 20)
+            .unwrap();
     }
     assert_eq!(table.len(), MAX_PENDING);
     assert_eq!(
@@ -199,12 +217,19 @@ fn capacity_and_bounded_recent_ids() {
         Err(CorrelationError::DuplicateId)
     );
     assert_eq!(
-        table.register(retrieve(MAX_PENDING as u8, RecordKind::Index, 9), sender, 0, 20),
+        table.register(
+            retrieve(MAX_PENDING as u8, RecordKind::Index, 9),
+            sender,
+            0,
+            20
+        ),
         Err(CorrelationError::Capacity)
     );
     assert_eq!(table.expire(20).unwrap(), MAX_PENDING);
     for id in MAX_PENDING..=MAX_RECENT {
-        table.register(retrieve(id as u8, RecordKind::Index, 9), sender, 20, 20).unwrap();
+        table
+            .register(retrieve(id as u8, RecordKind::Index, 9), sender, 20, 20)
+            .unwrap();
         assert!(table.cancel([id as u8; 32]));
     }
     assert_eq!(
@@ -212,13 +237,22 @@ fn capacity_and_bounded_recent_ids() {
         Err(CorrelationError::DuplicateId)
     );
     // Only the bounded recent-ID ring is guaranteed; callers never reuse IDs.
-    assert!(table.register(retrieve(0, RecordKind::Index, 9), sender, 20, 20).is_ok());
+    assert!(
+        table
+            .register(retrieve(0, RecordKind::Index, 9), sender, 20, 20)
+            .is_ok()
+    );
     assert_eq!(
         table.register(retrieve(250, RecordKind::Index, 9), sender, 20, 0),
         Err(CorrelationError::InvalidLifetime)
     );
     assert_eq!(
-        table.register(retrieve(250, RecordKind::Index, 9), sender, 20, MAX_LIFETIME_MS + 1),
+        table.register(
+            retrieve(250, RecordKind::Index, 9),
+            sender,
+            20,
+            MAX_LIFETIME_MS + 1
+        ),
         Err(CorrelationError::InvalidLifetime)
     );
     assert_eq!(
@@ -226,7 +260,15 @@ fn capacity_and_bounded_recent_ids() {
         Err(CorrelationError::InvalidLifetime)
     );
     assert_eq!(
-        table.register(Request::FindClosePeers { id: [1; 32], key: [9; 32] }, sender, 20, 1),
+        table.register(
+            Request::FindClosePeers {
+                id: [1; 32],
+                key: [9; 32]
+            },
+            sender,
+            20,
+            1
+        ),
         Err(CorrelationError::UnsupportedRequest)
     );
 }
