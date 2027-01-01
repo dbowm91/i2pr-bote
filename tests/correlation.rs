@@ -158,7 +158,7 @@ fn non_success_status_remains_terminal_wire_status() {
         assert_eq!(matched.status as u8, status);
         assert!(matched.record.is_none());
         assert_eq!(
-            table.accept([2; 32], &packet, 1),
+            table.accept([2; 32], &packet, now + 1),
             Err(CorrelationError::UnknownId)
         );
         assert!(table.is_empty());
