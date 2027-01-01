@@ -93,6 +93,11 @@ fn invalid_or_unrelated_responses_do_not_consume() {
         (sender, reply(7, 0, &[]), CorrelationError::MissingRecord),
         (
             sender,
+            reply(7, 0, &[b'L', 4, 0, 0]),
+            CorrelationError::WrongRecordKind,
+        ),
+        (
+            sender,
             reply(7, 2, &index(9)),
             CorrelationError::Wire(WireError::UnexpectedPayload),
         ),

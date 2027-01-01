@@ -3,7 +3,8 @@
 An experimental Rust foundation for serverless I2P mail.
 
 The library currently encodes and decodes the legacy v4 Find Close Peers and
-Retrieve requests, responses, and encrypted-email and index records. Decoded
+Retrieve requests, responses, encrypted-email and index records, and opaque
+legacy peer-list records. Decoded
 records are untrusted. The bounded local retrieve-correlation table checks
 expected sender/ID/record kind/key and consumes a matching response once.
 It does not authenticate the sender or verify record hashes. The library

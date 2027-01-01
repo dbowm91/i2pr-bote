@@ -1,6 +1,6 @@
 use i2pr_bote::wire::{
-    DataRecord, EncryptedEmail, Index, IndexEntry, MAX_DATAGRAM, Response, ResponseStatus,
-    WireError,
+    DataRecord, EncryptedEmail, Index, IndexEntry, MAX_DATAGRAM, PeerList, Response,
+    ResponseStatus, WireError,
 };
 
 fn email_bytes() -> Vec<u8> {
@@ -131,7 +131,7 @@ fn every_truncation_and_trailing_byte_is_rejected() {
 #[test]
 fn malformed_fields_and_nested_formats_are_rejected() {
     let mut bytes = email_bytes();
-    bytes[0] = b'L';
+    bytes[0] = b'P';
     assert_eq!(
         DataRecord::decode(&bytes),
         Err(WireError::UnsupportedRecord)
@@ -160,8 +160,8 @@ fn malformed_fields_and_nested_formats_are_rejected() {
     );
     bytes = response_bytes(1, &email_bytes());
     assert_eq!(Response::decode(&bytes), Err(WireError::UnexpectedPayload));
-    bytes = response_bytes(0, &[b'L', 4, 0, 0]);
-    assert_eq!(Response::decode(&bytes), Err(WireError::UnsupportedRecord));
+    bytes = response_bytes(0, &[b'L', 4, 0, 1]);
+    assert_eq!(Response::decode(&bytes), Err(WireError::InvalidLength));
     bytes = response_bytes(0, &[]);
     bytes[0] ^= 1;
     assert_eq!(Response::decode(&bytes), Err(WireError::InvalidMagic));
@@ -262,6 +262,86 @@ fn standalone_and_nested_bounds_are_independent() {
     );
     assert_eq!(
         DataRecord::decode(&vec![0; MAX_DATAGRAM + 1]),
+        Err(WireError::Oversized)
+    );
+}
+
+#[test]
+fn legacy_peer_list_golden_and_strict_lengths() {
+    // Independent v4 layout: L, version, uint16 BE count, 384-byte slots.
+    let mut bytes = vec![0x4c, 0x04, 0x00, 0x02];
+    bytes.extend([0x11; 384]);
+    bytes.extend([0x22; 384]);
+    let expected = DataRecord::PeerList(PeerList {
+        peers: vec![[0x11; 384], [0x22; 384]],
+    });
+    assert_eq!(DataRecord::decode(&bytes), Ok(expected.clone()));
+    assert_eq!(expected.encode().unwrap(), bytes);
+    let envelope = response_bytes(0, &bytes);
+    assert_eq!(Response::decode(&envelope).unwrap().record, Some(expected));
+    assert_eq!(
+        Response::decode(&envelope).unwrap().encode().unwrap(),
+        envelope
+    );
+    for end in 0..bytes.len() {
+        assert_eq!(
+            DataRecord::decode(&bytes[..end]),
+            Err(WireError::InvalidLength)
+        );
+    }
+    let mut trailing = bytes.clone();
+    trailing.push(0);
+    assert_eq!(DataRecord::decode(&trailing), Err(WireError::InvalidLength));
+    let mut newer = bytes.clone();
+    newer[1] = 5;
+    assert_eq!(
+        DataRecord::decode(&newer),
+        Err(WireError::UnsupportedVersion)
+    );
+    let mut other_type = bytes.clone();
+    other_type[0] = b'P';
+    assert_eq!(
+        DataRecord::decode(&other_type),
+        Err(WireError::UnsupportedRecord)
+    );
+    assert_eq!(
+        Response::decode(&response_bytes(1, &bytes)),
+        Err(WireError::UnexpectedPayload)
+    );
+    let empty = [b'L', 4, 0, 0];
+    assert_eq!(
+        DataRecord::decode(&empty),
+        Ok(DataRecord::PeerList(PeerList { peers: vec![] }))
+    );
+}
+
+#[test]
+fn legacy_peer_list_bounds_before_allocation() {
+    let mut bytes = vec![b'L', 4, 0, 26];
+    bytes.extend([0x55; 26 * 384]);
+    let list = DataRecord::PeerList(PeerList {
+        peers: vec![[0x55; 384]; 26],
+    });
+    assert_eq!(DataRecord::decode(&bytes), Ok(list.clone()));
+    assert_eq!(list.encode().unwrap(), bytes);
+    let envelope = response_bytes(0, &bytes);
+    assert_eq!(
+        Response::decode(&envelope).unwrap().encode().unwrap(),
+        envelope
+    );
+    assert_eq!(
+        DataRecord::decode(&[b'L', 4, 0, 27]),
+        Err(WireError::Oversized)
+    );
+    assert_eq!(
+        DataRecord::decode(&[b'L', 4, 255, 255]),
+        Err(WireError::Oversized)
+    );
+    assert_eq!(
+        DataRecord::PeerList(PeerList {
+            peers: vec![[0; 384]; 27]
+        })
+        .encode(),
         Err(WireError::Oversized)
     );
 }

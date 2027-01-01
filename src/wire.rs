@@ -1,7 +1,10 @@
 use std::fmt;
 
 mod records;
-pub use records::{DataRecord, EncryptedEmail, Index, IndexEntry, Response, ResponseStatus};
+pub use records::{
+    DataRecord, EncryptedEmail, Index, IndexEntry, LEGACY_PEER_LEN, MAX_LEGACY_PEERS, PeerList,
+    Response, ResponseStatus,
+};
 
 const MAGIC: [u8; 4] = [0x6d, 0x30, 0x52, 0xe9];
 const VERSION: u8 = 4;

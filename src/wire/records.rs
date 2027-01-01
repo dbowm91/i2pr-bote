@@ -3,6 +3,9 @@ use super::{DhtKey, HEADER_LEN, MAGIC, MAX_DATAGRAM, RequestId, VERSION, WireErr
 const EMAIL_HEADER: usize = 73;
 const INDEX_HEADER: usize = 38;
 const ENTRY_LEN: usize = 68;
+const PEER_HEADER: usize = 4;
+pub const LEGACY_PEER_LEN: usize = 384;
+pub const MAX_LEGACY_PEERS: usize = (MAX_DATAGRAM - PEER_HEADER) / LEGACY_PEER_LEN;
 const RESPONSE_HEADER: usize = HEADER_LEN + 3;
 const MIN_CIPHERTEXT: usize = 32;
 
@@ -30,11 +33,19 @@ pub struct Index {
     pub entries: Vec<IndexEntry>,
 }
 
-/// Structurally decoded, untrusted DHT records.
+/// Opaque v4 peer public-key fields; the certificate is absent on wire.
+/// These are not verified transport identities or an accepted peer list.
+#[derive(Clone, Debug, Eq, PartialEq)]
+pub struct PeerList {
+    pub peers: Vec<[u8; LEGACY_PEER_LEN]>,
+}
+
+/// Structurally decoded, untrusted data records.
 #[derive(Clone, Debug, Eq, PartialEq)]
 pub enum DataRecord<'a> {
     EncryptedEmail(EncryptedEmail<'a>),
     Index(Index),
+    PeerList(PeerList),
 }
 
 fn fixed<const N: usize>(bytes: &[u8], start: usize) -> Result<[u8; N], WireError> {
@@ -92,7 +103,7 @@ impl<'a> DataRecord<'a> {
                     return Err(WireError::InvalidLength);
                 }
                 let mut entries = Vec::with_capacity(count);
-                for entry in bytes[INDEX_HEADER..].chunks_exact(ENTRY_LEN) {
+                for entry in bytes[INDEX_HEADER..].as_chunks::<ENTRY_LEN>().0 {
                     entries.push(IndexEntry {
                         email_key: fixed(entry, 0)?,
                         deletion_hash: fixed(entry, 32)?,
@@ -103,6 +114,23 @@ impl<'a> DataRecord<'a> {
                     destination_key: fixed(bytes, 2)?,
                     entries,
                 }))
+            }
+            b'L' => {
+                if bytes.len() < PEER_HEADER {
+                    return Err(WireError::InvalidLength);
+                }
+                let count = usize::from(u16::from_be_bytes(fixed(bytes, 2)?));
+                if count > MAX_LEGACY_PEERS {
+                    return Err(WireError::Oversized);
+                }
+                if bytes.len() != PEER_HEADER + count * LEGACY_PEER_LEN {
+                    return Err(WireError::InvalidLength);
+                }
+                let peers = bytes[PEER_HEADER..]
+                    .as_chunks::<LEGACY_PEER_LEN>()
+                    .0
+                    .to_vec();
+                Ok(Self::PeerList(PeerList { peers }))
             }
             _ => Err(WireError::UnsupportedRecord),
         }
@@ -142,6 +170,20 @@ impl<'a> DataRecord<'a> {
                     bytes.extend_from_slice(&entry.email_key);
                     bytes.extend_from_slice(&entry.deletion_hash);
                     bytes.extend_from_slice(&entry.stored_seconds.to_be_bytes());
+                }
+                Ok(bytes)
+            }
+            Self::PeerList(list) => {
+                if list.peers.len() > MAX_LEGACY_PEERS {
+                    return Err(WireError::Oversized);
+                }
+                let count = u16::try_from(list.peers.len()).map_err(|_| WireError::Oversized)?;
+                let mut bytes =
+                    Vec::with_capacity(PEER_HEADER + list.peers.len() * LEGACY_PEER_LEN);
+                bytes.extend_from_slice(&[b'L', VERSION]);
+                bytes.extend_from_slice(&count.to_be_bytes());
+                for peer in &list.peers {
+                    bytes.extend_from_slice(peer);
                 }
                 Ok(bytes)
             }

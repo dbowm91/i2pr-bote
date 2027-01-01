@@ -156,6 +156,7 @@ impl PendingRetrieves {
             let (kind, key) = match &response.record {
                 Some(DataRecord::EncryptedEmail(email)) => (RecordKind::EncryptedEmail, email.key),
                 Some(DataRecord::Index(index)) => (RecordKind::Index, index.destination_key),
+                Some(DataRecord::PeerList(_)) => return Err(CorrelationError::WrongRecordKind),
                 None => return Err(CorrelationError::MissingRecord),
             };
             if kind != expected.kind {
