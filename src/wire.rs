@@ -1,6 +1,8 @@
 use std::fmt;
 
+mod deletion;
 mod records;
+pub use deletion::{DeletionToken, EmailDeleteRequest};
 pub use records::{
     DataRecord, EncryptedEmail, Index, IndexEntry, LEGACY_PEER_LEN, MAX_LEGACY_PEERS, PeerList,
     Response, ResponseStatus,
