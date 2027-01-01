@@ -89,5 +89,57 @@ an automatic fallback from Bote. Any future gateway must disclose its trust
 boundary and cannot promise end-to-end confidentiality for ordinary mail.
 
 Legacy cryptography and newer cryptography require independent, versioned
-implementations and cross-implementation vectors. No cryptographic algorithm
-is implemented by this crate at present.
+implementations and cross-implementation vectors. The host-local store
+uses maintained RustCrypto SHA-256 and subtle's constant-time digest
+comparison; encryption, signatures and identity verification remain
+outside this crate's current scope.
+
+## Explicitly authorized local email deletion
+
+The legacy E content key is SHA-256 of the two-byte big-endian ciphertext
+length followed by the ciphertext. Its deletion verification hash is
+SHA-256 of the exact 32-byte deletion authorization token. Both formulas
+are shared by the pinned Java and pboted implementations:
+
+- [Java EncryptedEmailPacket](https://github.com/i2p/i2p.i2p-bote/blob/0775c4dd499ccc09ab4332e7d5faf7bb3b9e8540/core/src/main/java/i2p/bote/packet/dht/EncryptedEmailPacket.java),
+  [EmailPacketFolder.process](https://github.com/i2p/i2p.i2p-bote/blob/0775c4dd499ccc09ab4332e7d5faf7bb3b9e8540/core/src/main/java/i2p/bote/folder/EmailPacketFolder.java)
+  and [Util.isDeleteAuthorizationValid](https://github.com/i2p/i2p.i2p-bote/blob/0775c4dd499ccc09ab4332e7d5faf7bb3b9e8540/core/src/main/java/i2p/bote/Util.java).
+- [pboted 0.7.12 Packet.h](https://github.com/PurpleBote/pboted/blob/64284ab76a7d66ef09e24eae967a96e28d92e417/src/Packet.h)
+  (EmailEncryptedPacket.fromBuffer and da_valid) and
+  [DHTworker.cpp](https://github.com/PurpleBote/pboted/blob/64284ab76a7d66ef09e24eae967a96e28d92e417/src/DHTworker.cpp)
+  (receiveEmailPacketDeleteRequest).
+
+The content key does **not** authenticate the deletion hash, algorithm or
+timestamp. Never construct a trusted expectation by echoing values from an
+arbitrary received E record, including a correlated Retrieve response.
+The host must independently establish the expected key, deletion hash and
+algorithm before admitting a record. The store checks these values and
+recomputes the content key. It freezes same-key metadata and ciphertext
+(including the opaque stored-seconds field), and duplicates do not refresh
+the local record deadline. This API does not establish that trust itself.
+
+The already admitted active record is the only deletion authority: type D
+supplies a key and token, not a new verifier. A matching token digest
+transitions that entry to a tombstone without allocating another entry,
+releasing its ciphertext budget. A matching token repeated before the
+tombstone's expiry is already deleted; a wrong token, missing key, or
+expired entry never deletes anything. A tombstoned content key cannot be
+re-admitted until explicit expiry. The store retains only the verifier,
+never the raw token; it does not produce, forward or log deletion requests
+or assign wire status codes. Java and pboted retain raw authorizations for
+their network deletion records; this offline store cannot perform that
+propagation or their persistent deletion queries.
+
+Local lifetime is caller configured from 1 ms up to 100 days, with
+an exclusive monotonic deadline for records and tombstones independently.
+Wire time is not used for expiry. A local clock regression fails closed;
+time tracking advances on attempts, but invalid operations do not modify
+records, tombstones or byte accounting. Explicit cleanup frees expired
+entries; admission never silently expires or evicts another entry.
+Records and tombstones share 64 entries and active ciphertext has a
+256 KiB aggregate cap, with the strict original per-record wire size cap.
+A full table refuses new admission without changing retained records.
+Replay protection ends after explicit expiry or process restart: this is
+an in-memory host-only fixture, not a durable mailbox, DHT or transport.
+No index deletion, dialect fallback, session authentication, or data
+encryption/decryption is performed.

@@ -7,7 +7,10 @@ Retrieve requests, responses, encrypted-email and index records, and opaque
 legacy peer-list records. Decoded
 records are untrusted. The bounded local retrieve-correlation table checks
 expected sender/ID/record kind/key and consumes a matching response once.
-It does not authenticate the sender or verify record hashes. The library
+It does not authenticate the sender. A separate host-local email store
+verifies the legacy content key and deletion token against a separately
+established trusted record expectation; it retains bounded tombstones.
+The library
 does not yet send mail, run a DHT, establish I2P sessions, or provide
 encryption.
 

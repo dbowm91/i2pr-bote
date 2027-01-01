@@ -9,3 +9,5 @@ repository = "https://github.com/dbowm91/i2pr-bote"
 description = "Bounded I2P-Bote protocol components"
 
 [dependencies]
+sha2 = { version = "0.11", default-features = false }
+subtle = { version = "2.6", default-features = false }

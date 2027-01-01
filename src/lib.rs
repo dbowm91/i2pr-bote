@@ -4,3 +4,5 @@
 pub mod wire;
 
 pub mod correlation;
+
+pub mod email_store;
