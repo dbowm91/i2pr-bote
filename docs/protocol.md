@@ -8,7 +8,8 @@ Only encrypted-email and index retrieval are supported. Response envelopes
 seven Java legacy status codes (0–6) are supported (pboted's additional
 status 7 is outside this profile). A non-success status may not
 carry a payload in this strict profile; success may carry no record or one
-supported data record. Peer-list responses are not supported.
+supported data record, including peer-list wire records. Peer-list correlation
+and acceptance are not supported.
 
 Data records begin with type and version (two bytes):
 
@@ -23,6 +24,14 @@ Data records begin with type and version (two bytes):
   before allocation, and the encoded length must match exactly. Empty
   indexes and duplicate entries are represented as wire data, not accepted
   into a mailbox or DHT by this codec.
+- Peer list (L): unsigned big-endian 16-bit count followed by precisely that
+  many 384-byte public-key slots. The count is bounded to 26 by the 10 KiB
+  ceiling before allocating; both standalone and nested response lengths
+  allow 26 slots. The v4 format omits the destination certificate and does
+  not reliably represent newer key types. Slots are therefore opaque bytes,
+  not reconstructed or verified transport identities, and empty lists and
+  duplicates have no implied peer-acceptance semantics. Type P and version 5
+  are outside this strict common profile; extra bytes are rejected.
 
 The 10 KiB ceiling follows the legacy Java profile; it applies separately
 to standalone data records and whole response datagrams (including the
@@ -42,7 +51,7 @@ an independently authenticated transport before invoking the table.
 
 A fully decoded response with matching sender and request ID can consume
 its registration once: success requires a matching record kind and claimed
-key; a non-success status with no payload remains a terminal wire status.
+key (a peer list is a wrong record kind and does not consume the registration); a non-success status with no payload remains a terminal wire status.
 A success without a record is not accepted as a correlated retrieval.
 Malformed and unrelated responses do not consume a live registration.
 Expiration uses an exclusive deadline, and explicit cancellation or expiry
@@ -58,9 +67,14 @@ or deletion, decide freshness, or authenticate a sender itself.
 Independent implementation references:
 
 - [I2P-Bote legacy source](https://github.com/i2p/i2p.i2p-bote), communication
-  packet, FindClosePeersPacket and RetrieveRequest formats.
+  packet, FindClosePeersPacket and RetrieveRequest formats. For the common
+  v4 peer-list layout, see [PeerList.java at 0775c4d](https://github.com/i2p/i2p.i2p-bote/blob/0775c4dd499ccc09ab4332e7d5faf7bb3b9e8540/core/src/main/java/i2p/bote/packet/PeerList.java)
+  and [Util.createDestination](https://github.com/i2p/i2p.i2p-bote/blob/0775c4dd499ccc09ab4332e7d5faf7bb3b9e8540/core/src/main/java/i2p/bote/Util.java#L243-L251).
 - [PurpleBote pboted 0.7.12](https://github.com/PurpleBote/pboted/tree/0.7.12),
-  communication and record code assignments.
+  communication and record code assignments; pinned
+  [PeerListPacketV4 at 64284ab](https://github.com/PurpleBote/pboted/blob/64284ab76a7d66ef09e24eae967a96e28d92e417/src/Packet.h#L874-L966)
+  verifies the same count and slot layout. The v5 packet is deliberately
+  not selected by this codec.
 - [Bote draft specifications](https://bote.readthedocs.io/en/latest/),
   version-specific formats.
 
