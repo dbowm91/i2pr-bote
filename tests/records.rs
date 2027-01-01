@@ -1,5 +1,6 @@
 use i2pr_bote::wire::{
-    DataRecord, EncryptedEmail, Index, IndexEntry, MAX_DATAGRAM, Response, ResponseStatus, WireError,
+    DataRecord, EncryptedEmail, Index, IndexEntry, MAX_DATAGRAM, Response, ResponseStatus,
+    WireError,
 };
 
 fn email_bytes() -> Vec<u8> {
@@ -131,7 +132,10 @@ fn every_truncation_and_trailing_byte_is_rejected() {
 fn malformed_fields_and_nested_formats_are_rejected() {
     let mut bytes = email_bytes();
     bytes[0] = b'L';
-    assert_eq!(DataRecord::decode(&bytes), Err(WireError::UnsupportedRecord));
+    assert_eq!(
+        DataRecord::decode(&bytes),
+        Err(WireError::UnsupportedRecord)
+    );
     bytes = email_bytes();
     bytes[1] = 5;
     assert_eq!(
