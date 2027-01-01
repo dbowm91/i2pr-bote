@@ -1,6 +1,8 @@
 use std::fmt;
 
+mod deletion;
 mod records;
+pub use deletion::{DeletionToken, EmailDeleteRequest};
 pub use records::{DataRecord, EncryptedEmail, Index, IndexEntry, Response, ResponseStatus};
 
 const MAGIC: [u8; 4] = [0x6d, 0x30, 0x52, 0xe9];
