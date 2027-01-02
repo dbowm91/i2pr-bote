@@ -140,6 +140,42 @@ Records and tombstones share 64 entries and active ciphertext has a
 256 KiB aggregate cap, with the strict original per-record wire size cap.
 A full table refuses new admission without changing retained records.
 Replay protection ends after explicit expiry or process restart: this is
-an in-memory host-only fixture, not a durable mailbox, DHT or transport.
-No index deletion, dialect fallback, session authentication, or data
-encryption/decryption is performed.
+an in-memory host-only store, not a durable mailbox, DHT or transport.
+The email store does not delete index entries, perform dialect fallback,
+authenticate sessions or encrypt/decrypt data.
+
+
+## Explicitly authorized local index deletion
+
+`index_store::AuthorizedIndexStore` owns bounded, independent index
+entries. Both
+[Java IndexPacketFolder.process](https://github.com/i2p/i2p.i2p-bote/blob/0775c4dd499ccc09ab4332e7d5faf7bb3b9e8540/core/src/main/java/i2p/bote/folder/IndexPacketFolder.java)
+and [pboted IndexPacket.erase_entry](https://github.com/PurpleBote/pboted/blob/64284ab76a7d66ef09e24eae967a96e28d92e417/src/Packet.h)
+and its [DHTworker.cpp](https://github.com/PurpleBote/pboted/blob/64284ab76a7d66ef09e24eae967a96e28d92e417/src/DHTworker.cpp)
+select the destination and email key, then compare SHA-256 of the 32-byte
+authorization token against the existing entry verifier.
+
+The host must independently establish a trusted destination key, email key
+and deletion verifier before admission. An I record or correlated response
+does not establish that trust. Admission validates a single matching entry;
+siblings are never automatically admitted, duplicate keys are rejected,
+and later conflicting metadata cannot replace an admitted entry. Its wire
+timestamp is opaque and does not determine local expiry.
+
+A local `IndexEntryDelete` names exactly one destination and email key.
+The store checks the token digest against that prior entry, using
+constant-time digest comparison, and replaces only that entry with a
+tombstone. Another entry, including an email store record with the same
+email key, is unaffected. If a trusted caller assigns the same verifier to
+different entries, the matching token is valid for each individually;
+deletion never cascades. Raw tokens are not retained, forwarded or logged.
+
+Live entries and tombstones share a cap of 16 per destination and 64 total.
+Both lifetimes are configured from 1 ms to 100 days using one local monotonic
+clock; exact expiry is exclusive, explicit cleanup is required, and neither
+duplicate admission nor replay refreshes a deadline. An invalid operation
+may advance the clock but cannot change retained entries. No implicit
+eviction, raw-token persistence, transport, or wire result mapping is
+provided. Local replay protection ends after explicit expiry or restart.
+The legacy X dialects remain unsupported and are never inferred or tried
+as fallbacks; this is not a claim of network interoperability.

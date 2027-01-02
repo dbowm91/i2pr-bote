@@ -35,6 +35,7 @@ followed by the same pair widths. The common v4 type/version do not
 distinguish these layouts. This codec does not accept either X dialect,
 infer a dialect from length, or fall back to one on error.
 
-Index deletion, deletion-information records, authenticated transport,
-cryptographic token/hash checks, replay handling, and actual deletion
-remain separate qualification steps.
+The [host-local typed store](protocol.md#explicitly-authorized-local-index-deletion)
+qualifies single-entry deletion authority independently of this wire dialect.
+Network index deletion, deletion-information records, authenticated transport,
+wire replay and status handling remain separate qualification steps.

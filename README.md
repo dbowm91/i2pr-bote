@@ -10,6 +10,8 @@ expected sender/ID/record kind/key and consumes a matching response once.
 It does not authenticate the sender. A separate host-local email store
 verifies the legacy content key and deletion token against a separately
 established trusted record expectation; it retains bounded tombstones.
+An independent local index store admits and deletes individual entries
+with a separately trusted destination, email key and deletion verifier.
 The library
 does not yet send mail, run a DHT, establish I2P sessions, or provide
 encryption.
